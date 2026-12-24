@@ -95,7 +95,8 @@ names of `counts_norm` (they must be gene symbols).
 
 The targets of the hub TFs are taken from the TF-target network (for
 CollecTRI and Dorothea, cached in
-`Results/TF_target_collection_<TF.collection>.csv`), and
+`TF_target_collection_<TF.collection>.csv` of the user cache folder
+`tools::R_user_dir("CellTFusion", "cache")`), and
 [`ReactomePA::enrichPathway()`](https://rdrr.io/pkg/ReactomePA/man/enrichPathway.html)
 is used for ORA with the Reactome database. The ORA input is the 20%
 most variable targets of the module's hub TFs; a module with fewer than

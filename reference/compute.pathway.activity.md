@@ -42,12 +42,14 @@ compute.pathway.activity(
   A data frame describing the pathway-gene interactions (columns
   `source`, `target`, `weight`) for use with PROGENy. If `NULL`, the
   human PROGENy resource (top 500 genes) is used and cached in
-  `Results/Pathways_collection_PROGENy.csv` (also when `return = FALSE`,
-  so that it is downloaded only once). A message gives the number of
-  pathways and interactions of the cached file and the date it was
-  saved; a cached file that is empty or lacks the needed columns is not
-  used (the collection is downloaded again, with a warning). Delete the
-  file to download the collection again.
+  `Pathways_collection_PROGENy.csv` of the user cache folder
+  `tools::R_user_dir("CellTFusion", "cache")` (also when
+  `return = FALSE`, and whatever the working directory, so that it is
+  downloaded only once). A message gives the number of pathways and
+  interactions of the cached file and the date it was saved; a cached
+  file that is empty or lacks the needed columns is not used (the
+  collection is downloaded again, with a warning). Delete the file to
+  download the collection again.
 
 - method:
 

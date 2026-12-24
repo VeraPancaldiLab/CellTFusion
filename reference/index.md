@@ -63,13 +63,10 @@ Associations with clinical variables and survival
   : Kaplan-Meier survival analysis on clinical groups or CellTFusion
   features
 
-## Machine learning and new cohorts
+## New cohorts
 
-Leakage-aware cross-validation with pipeML and projection of independent
-data
+Projection of independent data on trained cell groups and latent factors
 
-- [`prepare_celltfusion_folds()`](https://verapancaldilab.github.io/CellTFusion/reference/prepare_celltfusion_folds.md)
-  : Prepare CellTFusion cross-validation folds for pipeML
 - [`compute.test.set()`](https://verapancaldilab.github.io/CellTFusion/reference/compute.test.set.md)
   : Compute composite scores on test set based on previous cell groups
 - [`project_factors()`](https://verapancaldilab.github.io/CellTFusion/reference/project_factors.md)

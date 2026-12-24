@@ -336,14 +336,13 @@ function’s tables and figures. `plot` was renamed `return` in
 ([`construct_cell_groups()`](https://verapancaldilab.github.io/CellTFusion/reference/construct_cell_groups.md),
 [`cell.groups.computation()`](https://verapancaldilab.github.io/CellTFusion/reference/cell.groups.computation.md));
 [`construct_cell_groups()`](https://verapancaldilab.github.io/CellTFusion/reference/construct_cell_groups.md)
-and
-[`prepare_celltfusion_folds()`](https://verapancaldilab.github.io/CellTFusion/reference/prepare_celltfusion_folds.md)
-now default to `TRUE`. Optional extra figures keep `plot_grid`.
+and `prepare_celltfusion_folds()` now default to `TRUE`. Optional extra
+figures keep `plot_grid`.
 
 **`verbose`:** default `TRUE` everywhere
 ([`CellTFusion()`](https://verapancaldilab.github.io/CellTFusion/reference/CellTFusion.md),
 [`compute.WTCNA()`](https://verapancaldilab.github.io/CellTFusion/reference/compute.WTCNA.md),
-[`prepare_celltfusion_folds()`](https://verapancaldilab.github.io/CellTFusion/reference/prepare_celltfusion_folds.md)).
+`prepare_celltfusion_folds()`).
 
 **`batch`:** a cohort vector everywhere;
 [`compute.WTCNA()`](https://verapancaldilab.github.io/CellTFusion/reference/compute.WTCNA.md)
@@ -400,10 +399,9 @@ and `group_names`
 Output element names (e.g. `Latent_spaces`) and `matA` / `matB`
 unchanged.
 
-**Parallel workers:**
-[`prepare_celltfusion_folds()`](https://verapancaldilab.github.io/CellTFusion/reference/prepare_celltfusion_folds.md)
-has `do_parallel` (default FALSE) and `workers` (NULL = available cores
-minus one), with the same meaning as in
+**Parallel workers:** `prepare_celltfusion_folds()` has `do_parallel`
+(default FALSE) and `workers` (NULL = available cores minus one), with
+the same meaning as in
 [`CellTFusion()`](https://verapancaldilab.github.io/CellTFusion/reference/CellTFusion.md);
 `ncores` removed.
 

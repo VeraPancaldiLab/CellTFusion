@@ -35,6 +35,7 @@ CellTFusion(
   corr = 0.7,
   corr_type = "spearman",
   cells_extra = NULL,
+  skip_subgroupping = FALSE,
   pval = 0.05,
   padj = FALSE,
   min_cluster_size = 3,
@@ -262,7 +263,18 @@ CellTFusion(
   includes the group names created with
   [`multideconv::aggregate_cell_groups()`](https://verapancaldilab.github.io/multideconv/reference/aggregate_cell_groups.html)
   on `deconv` (e.g. `"Lymphocytes"`): if they are not listed here they
-  are discarded.
+  are discarded. Not used with `skip_subgroupping = TRUE`.
+
+- skip_subgroupping:
+
+  Logical; if TRUE, the deconvolution subgrouping
+  ([`multideconv::compute.deconvolution.analysis()`](https://verapancaldilab.github.io/multideconv/reference/compute.deconvolution.analysis.html))
+  is skipped and the columns of `deconv` are used as they are as the
+  features of the cell groups (they must be numeric, with unique names).
+  Useful when `deconv` already has the cell types to use (e.g. a single
+  method, or a custom nomenclature that multideconv would rename or
+  duplicate), so that `corr` and `cells_extra` are not used. Default is
+  FALSE. Ignored if `dt` is supplied.
 
 - pval:
 
@@ -295,7 +307,7 @@ CellTFusion(
   are computed from the cell group scores. If FALSE, they are skipped
   (`Latent_spaces` and `Cells_niches` are `NULL`), e.g. in the
   cross-validation folds of
-  [`prepare_celltfusion_folds()`](https://verapancaldilab.github.io/CellTFusion/reference/prepare_celltfusion_folds.md),
+  [`pipeML::prepare_celltfusion_folds()`](https://verapancaldilab.github.io/pipeML/reference/prepare_celltfusion_folds.html),
   where only the cell group scores are used.
 
 - top_n:

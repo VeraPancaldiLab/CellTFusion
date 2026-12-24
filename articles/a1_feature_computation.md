@@ -3,10 +3,6 @@
 ``` r
 
 library(CellTFusion)
-#> Warning: replacing previous import 'S4Arrays::makeNindexFromArrayViewport' by
-#> 'DelayedArray::makeNindexFromArrayViewport' when loading 'HDF5Array'
-#> Warning: replacing previous import 'S4Arrays::makeNindexFromArrayViewport' by
-#> 'DelayedArray::makeNindexFromArrayViewport' when loading 'SummarizedExperiment'
 #> 
 ```
 
@@ -90,8 +86,9 @@ Key arguments:
     2023](#ref-10.1093/nar/gkad841)), fetched from OmnipathR, and
     `"Dorothea"` (confidence levels A and B, from the `dorothea`
     package) are curated regulons. Each collection is cached in its own
-    file in `Results/` (`TF_target_collection_<collection>.csv`) and
-    reused in later runs.
+    file (`TF_target_collection_<collection>.csv`) in the user cache
+    folder given by `tools::R_user_dir("CellTFusion", "cache")`, and
+    reused in later runs whatever the working directory.
   - `"ARACNE"` uses a **data-driven, cohort-specific** network inferred
     with ARACNe ([Margolin et al. 2006](#ref-Margolin2006)), which
     derives TF-target edges from the mutual information between

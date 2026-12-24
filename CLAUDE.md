@@ -91,8 +91,10 @@ mapping):
     [`project_factors()`](https://verapancaldilab.github.io/CellTFusion/reference/project_factors.md)
     to project those scores onto trained NMF factors), run leakage-aware
     cross-validation with `pipeML`
-    ([`prepare_celltfusion_folds()`](https://verapancaldilab.github.io/CellTFusion/reference/prepare_celltfusion_folds.md)),
-    or run multi-cohort analysis via `batch` (cohort of each sample) in
+    (`pipeML::train_models(custom_features = pipeML::prepare_celltfusion_folds(raw_counts = ...))`;
+    CellTFusion’s own `prepare_celltfusion_folds()` was removed on
+    2026-12-23), or run multi-cohort analysis via `batch` (cohort of
+    each sample) in
     [`CellTFusion()`](https://verapancaldilab.github.io/CellTFusion/reference/CellTFusion.md)
 
 ### Key Source Files
@@ -121,7 +123,6 @@ mapping):
 | [`construct_cell_groups()`](https://verapancaldilab.github.io/CellTFusion/reference/construct_cell_groups.md) | Cell group construction and composite scores |
 | [`compute.latent_factors()`](https://verapancaldilab.github.io/CellTFusion/reference/compute.latent_factors.md) | NMF-based latent factor extraction from cell group scores |
 | [`compute.test.set()`](https://verapancaldilab.github.io/CellTFusion/reference/compute.test.set.md) / [`project_factors()`](https://verapancaldilab.github.io/CellTFusion/reference/project_factors.md) | Score new samples on trained cell groups / project cell group scores onto trained NMF factors |
-| [`prepare_celltfusion_folds()`](https://verapancaldilab.github.io/CellTFusion/reference/prepare_celltfusion_folds.md) | `pipeML` fold construction function (`fold_construction_fun`): runs [`CellTFusion()`](https://verapancaldilab.github.io/CellTFusion/reference/CellTFusion.md) within each CV fold (cell groups only, `compute_factors = FALSE`) and scores the test samples with [`compute.test.set()`](https://verapancaldilab.github.io/CellTFusion/reference/compute.test.set.md); the ML features are the cell group scores (classification and survival) |
 | [`identify_hub_TFs()`](https://verapancaldilab.github.io/CellTFusion/reference/identify_hub_TFs.md) | Identify driver TFs from modules |
 | [`compute.metadata.association()`](https://verapancaldilab.github.io/CellTFusion/reference/compute.metadata.association.md) | Clinical trait association + visualization |
 | [`compute.survival.analysis()`](https://verapancaldilab.github.io/CellTFusion/reference/compute.survival.analysis.md) | Kaplan-Meier / log-rank survival analysis (requires `survival`, `survminer`, `gridExtra`) |
@@ -146,7 +147,9 @@ with overall survival, `tfs.tuto`, `network.tuto`).
 
 ## Dependencies
 
-Heavy dependencies are in `Imports` (always loaded): `multideconv`,
+Heavy dependencies are in `Imports` (always installed): `multideconv`
+(\>= 0.2.0), `pipeML` (\>= 0.0.3; not called by the package code, it is
+there so that it is installed with CellTFusion for the ML vignette),
 `decoupleR`, `WGCNA`, `GSVA`, `ggplot2`, and several tidyverse packages
 (`dplyr`, `tidyr`, `tibble`). `multideconv` functions are imported via
 `@importFrom` in `R/CellTFusion.R`.
