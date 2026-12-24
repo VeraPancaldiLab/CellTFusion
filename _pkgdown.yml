@@ -74,11 +74,10 @@ reference:
   - scores.fisher.test
   - compute.metadata.association
   - compute.survival.analysis
-- title: Machine learning and new cohorts
+- title: New cohorts
   desc: >
-    Leakage-aware cross-validation with pipeML and projection of independent data
+    Projection of independent data on trained cell groups and latent factors
   contents:
-  - prepare_celltfusion_folds
   - compute.test.set
   - project_factors
 - title: Package data

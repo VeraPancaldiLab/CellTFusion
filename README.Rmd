@@ -21,7 +21,7 @@ Integration of immune-cell type deconvolution features and prior-knowledge netwo
 
 ## Installation
 
-`CellTFusion` requires R version 4.3.3 or higher.
+`CellTFusion` requires R version 4.3 or higher.
 
 To avoid GitHub API rate limit issues during installation, we recommend setting up GitHub authentication by creating and storing a Personal Access Token (PAT). You can do this with the following steps:
 
@@ -135,22 +135,19 @@ test_scores <- compute.test.set(
 
 ## Machine learning with pipeML
 
-To use the cell group scores as features in [pipeML](https://github.com/VeraPancaldiLab/pipeML) without information leakage, pass `prepare_celltfusion_folds()` as the fold construction function: `CellTFusion()` is then run on the training samples of each cross-validation fold, and the test samples are scored on the resulting cell groups. It works for classification and survival tasks.
+To use the cell group scores as features in [pipeML](https://github.com/VeraPancaldiLab/pipeML) (installed together with `CellTFusion`) without information leakage, give `pipeML::prepare_celltfusion_folds()` to `custom_features` of `pipeML::train_models()`: `CellTFusion()` is then run on the training samples of each cross-validation fold, and the validation samples are scored on the resulting cell groups. The features given to `pipeML` are the raw deconvolution of the samples; `pipeML::compute_prediction()` scores new samples, from their raw deconvolution, on the cell groups of the final model. It works for classification and survival tasks.
 
 ``` r
-ml_res <- pipeML::compute_features.training.ML(
-  features_train = t(raw.counts),
+ml_res <- pipeML::train_models(
+  features_train = deconv,
   task_type = "classification",
   target_var = traitdata$Response,
-  trait.positive = "R",
-  metric = "AUROC",
-  fold_construction_fun = prepare_celltfusion_folds,
-  fold_construction_args_fixed = list(deconv = deconv, raw_counts = raw.counts)
+  positive_class = "R",
+  custom_features = pipeML::prepare_celltfusion_folds(raw_counts = raw.counts)
 )
 
-# Features of new samples: cell group scores on the cell groups of the final model
-features_test <- compute.test.set(ml_res$Custom_output$Processed_deconvolution, ml_res$Custom_output$Cell_groups,
-                                  deconv_test = deconv_test)
+# New samples: scored on the cell groups of the final model, then predicted
+pred <- pipeML::compute_prediction(ml_res, deconv_test, target_var = traitdata_test$Response)
 ```
 
 See the [Machine learning workflows](https://VeraPancaldiLab.github.io/CellTFusion/articles/a5_machine_learning.html) article for details.

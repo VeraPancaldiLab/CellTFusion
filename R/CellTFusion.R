@@ -106,7 +106,12 @@ NULL
 #'   modules and deconvolution features).
 #' @param cells_extra (Optional) A character vector with the cell names to consider that are not included in the nomenclature of multideconv (see R package).
 #'   This includes the group names created with \code{multideconv::aggregate_cell_groups()} on \code{deconv} (e.g. \code{"Lymphocytes"}):
-#'   if they are not listed here they are discarded.
+#'   if they are not listed here they are discarded. Not used with \code{skip_subgroupping = TRUE}.
+#' @param skip_subgroupping Logical; if TRUE, the deconvolution subgrouping (\code{multideconv::compute.deconvolution.analysis()}) is
+#'   skipped and the columns of \code{deconv} are used as they are as the features of the cell groups (they must be numeric, with
+#'   unique names). Useful when \code{deconv} already has the cell types to use (e.g. a single method, or a custom
+#'   nomenclature that multideconv would rename or duplicate), so that \code{corr} and \code{cells_extra} are not used.
+#'   Default is FALSE. Ignored if \code{dt} is supplied.
 #' @param pval Numeric; p-value threshold used when building cell groups (selection of the deconvolution
 #'   features significantly correlated with each TF module). Default is 0.05.
 #' @param padj Logical; if TRUE, the p-values used when building cell groups are corrected for multiple testing
@@ -117,7 +122,7 @@ NULL
 #' @param compute_factors Logical. If TRUE (default), the NMF latent factors (\code{compute.latent_factors()}) and the
 #'   cell niches (\code{compute_cells_niches()}) are computed from the cell group scores. If FALSE, they are skipped
 #'   (\code{Latent_spaces} and \code{Cells_niches} are \code{NULL}), e.g. in the cross-validation folds of
-#'   \code{prepare_celltfusion_folds()}, where only the cell group scores are used.
+#'   \code{pipeML::prepare_celltfusion_folds()}, where only the cell group scores are used.
 #' @param top_n Integer. Number of top-contributing cell groups per NMF factor in the cell niches (see
 #'   \code{compute_cells_niches()}). Default is 5.
 #' @param return Logical; if TRUE, intermediate matrices and plots are written to the "Results/" folder. Default is TRUE.
@@ -187,7 +192,7 @@ NULL
 #'}
 #'
 CellTFusion = function(raw_counts, deconv = NULL, dt = NULL, tfs = NULL, pathways = NULL, normalized = TRUE, batch = NULL, deconv_methods = c("Quantiseq", "CBSX", "Epidish", "DeconRNASeq", "DWLS"), cbsx_mail = NULL, cbsx_token = NULL, do_parallel = FALSE, workers = NULL, file_name = NULL,
-                       TF.collection = "CollecTRI", method = "ulm", min_targets_size = 5, universe = NULL, paths = NULL, gene_sets = NULL, min_module_size = 5, corr_mod = 0.9, soft_power = NULL, consensus_quantile = 0, clustering_method = "ward.D2", corr = 0.7, corr_type = "spearman", cells_extra = NULL, pval = 0.05, padj = FALSE, min_cluster_size = 3, compute_factors = TRUE, top_n = 5, cancer_type = NULL, return = TRUE, verbose = TRUE, seed = 123){
+                       TF.collection = "CollecTRI", method = "ulm", min_targets_size = 5, universe = NULL, paths = NULL, gene_sets = NULL, min_module_size = 5, corr_mod = 0.9, soft_power = NULL, consensus_quantile = 0, clustering_method = "ward.D2", corr = 0.7, corr_type = "spearman", cells_extra = NULL, skip_subgroupping = FALSE, pval = 0.05, padj = FALSE, min_cluster_size = 3, compute_factors = TRUE, top_n = 5, cancer_type = NULL, return = TRUE, verbose = TRUE, seed = 123){
 
   withr::local_preserve_seed()
   set.seed(seed)
@@ -323,7 +328,15 @@ CellTFusion = function(raw_counts, deconv = NULL, dt = NULL, tfs = NULL, pathway
       cat("\nPerforming deconvolution analysis............................................................\n")
     }
 
-    dt = compute.deconvolution.analysis(deconv, corr = corr, corr_type = corr_type, batch = batch_vec, cells_extra = cells_extra, file_name = file_name, return = return, verbose = FALSE)
+    if(isTRUE(skip_subgroupping)){ # The deconvolution features are used as they are, without subgroups
+      deconv_features = data.frame(deconv, check.names = FALSE)
+      not_numeric = colnames(deconv_features)[!sapply(deconv_features, is.numeric)]
+      if(length(not_numeric) > 0) stop("With skip_subgroupping = TRUE all the columns of deconv must be numeric. Not numeric: ", paste(utils::head(not_numeric, 5), collapse = ", "))
+      if(anyDuplicated(colnames(deconv_features)) > 0) stop("With skip_subgroupping = TRUE the column names of deconv must be unique. Duplicated: ", paste(utils::head(unique(colnames(deconv_features)[duplicated(colnames(deconv_features))]), 5), collapse = ", "))
+      dt = list("Deconvolution matrix" = deconv_features, "Deconvolution subgroups per cell types" = list(), "Deconvolution subgroups composition" = list())
+    } else {
+      dt = compute.deconvolution.analysis(deconv, corr = corr, corr_type = corr_type, batch = batch_vec, cells_extra = cells_extra, file_name = file_name, return = return, verbose = FALSE)
+    }
   }
 
   # 4. Cell groups construction and scores
@@ -562,7 +575,8 @@ cell.groups.computation = function(deconv, cell_dendrograms, network, batch = NU
 #' data("network.tuto")
 #' data("traitdata.tuto")
 #'
-#' # Categorical traits (response, Enrollment.IC) are tested with plot_grid = TRUE; os and censOS are numeric
+#' # Categorical traits (response, Enrollment.IC) are tested with plot_grid = TRUE;
+#' # os and censOS are numeric
 #' res <- compute.metadata.association(
 #'   scores = network.tuto[[1]],
 #'   coldata = traitdata.tuto,
@@ -661,6 +675,7 @@ compute.metadata.association <- function(
     # The figure size is computed from the number of modules and traits (fixed cell size); the title is centred on the cells,
     # so they are made wide enough for it when there are few traits
     cell_width <- max(60, ceiling(6.3 * max(nchar(heatmap_title)) / ncol(moduleTraitCor)))
+    dir.create("Results", showWarnings = FALSE)
     pheatmap::pheatmap(
       moduleTraitCor,
       color = colorRampPalette(c("#2166AC", "white", "#B2182B"))(100),
@@ -728,7 +743,7 @@ compute.metadata.association <- function(
 #'
 #' @details
 #' The targets of the hub TFs are taken from the TF-target network (for CollecTRI and Dorothea, cached in
-#' `Results/TF_target_collection_<TF.collection>.csv`), and `ReactomePA::enrichPathway()` is used for ORA
+#' `TF_target_collection_<TF.collection>.csv` of the user cache folder `tools::R_user_dir("CellTFusion", "cache")`), and `ReactomePA::enrichPathway()` is used for ORA
 #' with the Reactome database. The ORA input is the 20% most variable targets of the module's hub TFs; a module with
 #' fewer than 5 such genes is skipped with a message. The background is all the genes of `counts_norm`. Any set of TFs has
 #' targets enriched in the pathways those TFs regulate, so the results describe what the hub TFs of each module
@@ -774,7 +789,8 @@ compute.modules.enrichment <- function(counts_norm, hub_tfs, TF.collection = "Co
     net = utils::read.table(aracne.network, header = TRUE, sep = "\t") %>%
       dplyr::select(source = Regulator, target = Target)
   }else if(TF.collection %in% c("CollecTRI", "Dorothea")){
-    tf_cache_file <- paste0("Results/TF_target_collection_", TF.collection, ".csv")
+    tf_cache_file <- file.path(tools::R_user_dir("CellTFusion", which = "cache"), paste0("TF_target_collection_", TF.collection, ".csv"))
+    dir.create(dirname(tf_cache_file), recursive = TRUE, showWarnings = FALSE)
     if (file.exists(tf_cache_file)) {
       net = utils::read.csv(tf_cache_file, row.names = 1)
     } else if(TF.collection == "Dorothea"){
@@ -844,6 +860,7 @@ compute.modules.enrichment <- function(counts_norm, hub_tfs, TF.collection = "Co
         message("No enrichment for module ", color)
         res[i] = list(NULL)
       }else{
+        dir.create("Results", showWarnings = FALSE)
         pdf(paste0("Results/Enrichment_Reactome_Module_", color, if(!is.null(file_name)) paste0("_", file_name), ".pdf"))
         suppressMessages(print(enrichplot::dotplot(res[[i]], showCategory = top_n, title=paste0("Enrichment by Reactome\nModule ", color))))
         dev.off()
@@ -1070,6 +1087,7 @@ compute.modules.relationship <- function(matA, matB, file_name = NULL, batch = N
     heatmap_title = c(cor_label, paste0("shown for ", p_label, " <= ", pval), if(show_numbers) "* < 0.05, ** < 0.01, *** < 0.001, **** < 0.0001")
     cell_width = if(show_numbers) 36 else if(vertical) 14 else 11
     cell_width = max(cell_width, ceiling(6.3 * max(nchar(heatmap_title)) / ncol(heat))) # The title is centred on the cells: wide enough for it with few columns
+    dir.create("Results", showWarnings = FALSE)
     pheatmap::pheatmap(
       heat,
       color = colorRampPalette(c("#2166AC", "white", "#B2182B"))(100),
@@ -1107,8 +1125,9 @@ compute.modules.relationship <- function(matA, matB, file_name = NULL, batch = N
 #' @param gene_sets A named list of gene sets (character vectors of gene symbols; e.g., hallmark signatures or user-defined
 #'   sets). If provided, GSVA scores will be computed for these sets. Default is \code{NULL}.
 #' @param paths A data frame describing the pathway-gene interactions (columns \code{source}, \code{target}, \code{weight}) for use with PROGENy.
-#'   If \code{NULL}, the human PROGENy resource (top 500 genes) is used and cached in \code{Results/Pathways_collection_PROGENy.csv}
-#'   (also when \code{return = FALSE}, so that it is downloaded only once). A message gives the number of pathways and
+#'   If \code{NULL}, the human PROGENy resource (top 500 genes) is used and cached in \code{Pathways_collection_PROGENy.csv}
+#'   of the user cache folder \code{tools::R_user_dir("CellTFusion", "cache")} (also when \code{return = FALSE}, and
+#'   whatever the working directory, so that it is downloaded only once). A message gives the number of pathways and
 #'   interactions of the cached file and the date it was saved; a cached file that is empty or lacks the needed columns
 #'   is not used (the collection is downloaded again, with a warning). Delete the file to download the collection again.
 #' @param method Character. The \code{decoupleR} statistic used to score the PROGENy pathways: \code{"ulm"} (univariate
@@ -1192,7 +1211,7 @@ compute.pathway.activity <- function(counts_norm, gene_sets = NULL, paths = NULL
   }
 
   ###### PROGENy
-  progeny_cache_file <- "Results/Pathways_collection_PROGENy.csv"
+  progeny_cache_file <- file.path(tools::R_user_dir("CellTFusion", which = "cache"), "Pathways_collection_PROGENy.csv")
   # Cached collection: checked before it is used
   if (is.null(paths) && file.exists(progeny_cache_file)) {
     paths <- tryCatch(utils::read.csv(progeny_cache_file, row.names = 1), error = function(e) NULL)
@@ -1209,9 +1228,11 @@ compute.pathway.activity <- function(counts_norm, gene_sets = NULL, paths = NULL
     if (!is.data.frame(paths) || nrow(paths) == 0 || !all(c("source", "target", "weight") %in% colnames(paths))) {
       stop("The PROGENy collection could not be downloaded (empty, or without the columns 'source', 'target' and 'weight')")
     }
-    # Written to a temporary file first, so that an interrupted or simultaneous run never leaves or reads an incomplete cache
-    utils::write.csv(paths, paste0(progeny_cache_file, ".tmp"))
-    file.rename(paste0(progeny_cache_file, ".tmp"), progeny_cache_file)
+    # Written to a temporary file first (one per process), so that an interrupted or simultaneous run never leaves or reads an incomplete cache
+    dir.create(dirname(progeny_cache_file), recursive = TRUE, showWarnings = FALSE)
+    tmp_file <- paste0(progeny_cache_file, ".", Sys.getpid(), ".tmp")
+    utils::write.csv(paths, tmp_file)
+    file.rename(tmp_file, progeny_cache_file)
   }
   if (!all(c("source", "target", "weight") %in% colnames(paths))) {
     stop("paths must have the columns 'source', 'target' and 'weight'")
@@ -1236,6 +1257,7 @@ compute.pathway.activity <- function(counts_norm, gene_sets = NULL, paths = NULL
 
     if (return) {
       file_suffix <- if (!is.null(file_name)) paste0("_", file_name) else ""
+      dir.create("Results", showWarnings = FALSE)
       for (name in names(results_list)) {
         utils::write.csv(results_list[[name]], paste0("Results/Pathway_matrix_", name, file_suffix, ".csv"))
       }
@@ -1294,6 +1316,7 @@ compute.pathway.activity <- function(counts_norm, gene_sets = NULL, paths = NULL
 
   ###### Save outputs if requested
   if (return) {
+    dir.create("Results", showWarnings = FALSE)
     file_suffix <- if (!is.null(file_name)) paste0("_", file_name) else ""
     if (!is.null(results_list$PROGENy)) {
       utils::write.csv(results_list$PROGENy, paste0("Results/Pathway_matrix_PROGENy", file_suffix, ".csv"))
@@ -1325,7 +1348,8 @@ compute.pathway.activity <- function(counts_norm, gene_sets = NULL, paths = NULL
 #' @param TF.collection Character. The source of the TF-target network. Options are `"CollecTRI"` (default), `"Dorothea"`, or `"ARACNE"`.
 #' - `"CollecTRI"` uses the prebuilt collection from OmnipathR and `"Dorothea"` (confidence A and B) the one from the
 #'   `dorothea` package. Each collection is cached in its own file,
-#'   `Results/TF_target_collection_<TF.collection>.csv`, and reused on later calls: a message gives the number of
+#'   `TF_target_collection_<TF.collection>.csv` of the user cache folder `tools::R_user_dir("CellTFusion", "cache")`
+#'   (the same whatever the working directory), and reused on later calls: a message gives the number of
 #'   TFs and interactions of the cached file and the date it was saved. A cached file that is empty or lacks the
 #'   columns `source`, `target` and `mor` is not used (the collection is obtained again, with a warning). Delete the
 #'   file to obtain the collection again.
@@ -1400,7 +1424,7 @@ compute.TFs.activity <- function(counts_norm, TF.collection = "CollecTRI", min_t
     scale <- FALSE
   }
 
-  tf_cache_file <- paste0("Results/TF_target_collection_", TF.collection, ".csv")
+  tf_cache_file <- file.path(tools::R_user_dir("CellTFusion", which = "cache"), paste0("TF_target_collection_", TF.collection, ".csv"))
 
   if(TF.collection == "ARACNE"){
 
@@ -1502,9 +1526,11 @@ compute.TFs.activity <- function(counts_norm, TF.collection = "CollecTRI", min_t
       if(!is.data.frame(universe) || nrow(universe) == 0 || !all(c("source", "target", "mor") %in% colnames(universe))){
         stop("The ", TF.collection, " collection could not be obtained (empty, or without the columns 'source', 'target' and 'mor')")
       }
-      # Written to a temporary file first, so that an interrupted or simultaneous run never leaves or reads an incomplete cache
-      utils::write.csv(universe, paste0(tf_cache_file, ".tmp"))
-      file.rename(paste0(tf_cache_file, ".tmp"), tf_cache_file)
+      # Written to a temporary file first (one per process), so that an interrupted or simultaneous run never leaves or reads an incomplete cache
+      dir.create(dirname(tf_cache_file), recursive = TRUE, showWarnings = FALSE)
+      tmp_file <- paste0(tf_cache_file, ".", Sys.getpid(), ".tmp")
+      utils::write.csv(universe, tmp_file)
+      file.rename(tmp_file, tf_cache_file)
     }
 
     sample_acts <- decoupleR::decouple(mat     = counts_norm,
@@ -1531,6 +1557,7 @@ compute.TFs.activity <- function(counts_norm, TF.collection = "CollecTRI", min_t
   colnames(result) <- make.names(colnames(result))
 
   if(return){
+    dir.create("Results", showWarnings = FALSE)
     utils::write.csv(result, paste0("Results/TF_matrix", if(!is.null(file_name)) paste0("_", file_name), ".csv"))
   }
 
@@ -1761,6 +1788,7 @@ compute.WTCNA <- function(tfs, batch = NULL, network_type = "signed", clustering
                                                           corOptions = list(use = "p", method = corr_type))) # it prints its table otherwise
 
     if(return){
+      dir.create("Results", showWarnings = FALSE)
       pdf(paste0("Results/Soft_Threshold", if(!is.null(file_name)) paste0("_", file_name), ".pdf"))
       plot(sft$fitIndices[,1], -sign(sft$fitIndices[,3])*sft$fitIndices[,2],
            xlab="Soft Threshold (power)",ylab="Scale Free Topology Model Fit,signed R^2",type="n",
@@ -1808,6 +1836,7 @@ compute.WTCNA <- function(tfs, batch = NULL, network_type = "signed", clustering
     gc()
 
     if(return){
+      dir.create("Results", showWarnings = FALSE)
       pdf(paste0("Results/Gene_dendrogram_and_module_colors", if(!is.null(file_name)) paste0("_", file_name), ".pdf"))
       WGCNA::plotDendroAndColors(geneTree, dynamicColors, "Dynamic Tree Cut",
                                  dendroLabels = FALSE, hang = 0.03,
@@ -1844,6 +1873,7 @@ compute.WTCNA <- function(tfs, batch = NULL, network_type = "signed", clustering
     names(modtfs) = modules
 
     if(return){
+      dir.create("Results", showWarnings = FALSE)
       pdf(paste0("Results/Gene_dendrogram_and_module_colors_after_merging", if(!is.null(file_name)) paste0("_", file_name), ".pdf"))
       WGCNA::plotDendroAndColors(geneTree, dynamicColors, "Dynamic Tree Cut",
                                  dendroLabels = FALSE, hang = 0.03,
@@ -1878,6 +1908,7 @@ compute.WTCNA <- function(tfs, batch = NULL, network_type = "signed", clustering
   }
 
   if(return){
+    dir.create("Results", showWarnings = FALSE)
     file_suffix = if(!is.null(file_name)) paste0("_", file_name) else ""
     utils::write.csv(tfs_modules, paste0("Results/TFs_modules", file_suffix, ".csv"), row.names = F)
     utils::write.csv(MEs, file = paste0("Results/TF_module_matrix", file_suffix, ".csv")) # Sample names as row names
@@ -2095,6 +2126,7 @@ identify.cell.groups = function(relationship, clustering_method = "ward.D2", fil
       dendrogram_plot <- dendrogram
       dendrogram_plot$labels <- paste0(dendrogram$labels, " (r = ", sprintf("%.2f", TFmoduleTraitcor[1, dendrogram$labels]), ")")
       label_lines <- max(nchar(dendrogram_plot$labels)) * 0.62
+      dir.create("Results", showWarnings = FALSE)
       pdf(paste0("Results/Dendrogram_cell_types_", module, if(!is.null(file_name)) paste0("_", file_name), ".pdf"),
           width = 4 + label_lines * 0.2 * 0.8, height = max(4, 1.5 + 0.16 * length(dendrogram$labels)))
       par(mar = c(5, 1, 4, label_lines), cex = 0.8) #bottom, left, top, right
@@ -2284,7 +2316,17 @@ compute.test.set = function(dt, cell_groups, group_names = NULL, deconv_test){
   }
 
   ################################################################################Replicate cell subgroups (training features, in the same order)
-  deconv_test = replicate_deconvolution_subgroups(dt, deconv_test)
+  if(length(unlist(dt[["Deconvolution subgroups composition"]])) == 0){ # Built with skip_subgroupping = TRUE: no subgroups, the features are used as they are
+    deconv_test = data.frame(deconv_test, check.names = FALSE)
+    missing_features = setdiff(colnames(dt[["Deconvolution matrix"]]), colnames(deconv_test))
+    if(length(missing_features) > 0){
+      warning("Features of the training matrix missing in deconv_test, set to NA: ", paste(utils::head(missing_features, 10), collapse = ", "), call. = FALSE)
+      deconv_test[missing_features] = NA_real_
+    }
+    deconv_test = deconv_test[, colnames(dt[["Deconvolution matrix"]]), drop = FALSE]
+  } else {
+    deconv_test = replicate_deconvolution_subgroups(dt, deconv_test)
+  }
 
   # Compute composite scores
   idx = which(names(composition) %in% group_names)
@@ -2529,6 +2571,7 @@ plot_dendrogram_clusters = function(cell_dendrograms, cuts_per_dendrogram, file_
     plots[[i]] <- p
   }
 
+  dir.create("Results", showWarnings = FALSE)
   out_path <- file.path("Results", paste0("Dendrogram_color_clusters", if (!is.null(file_name)) paste0("_", file_name), ".pdf"))
   pdf(out_path, width = 10, height = 12)
   for (p in plots) print(p)
@@ -2951,6 +2994,7 @@ scores.ttest <- function(scores, coldata, trait, pval = 0.05, padj = FALSE) {
       rstatix::add_xy_position(x = "Trait") %>%
       dplyr::mutate(p.format = ifelse(p < 0.001, "< 0.001", as.character(round(p, 4))))
 
+    dir.create("Results", showWarnings = FALSE)
     pdf(paste0("Results/Ttest_", trait, "_", colnames(X)[j], ".pdf"),
         width = 7, height = 6)
     print(
@@ -3028,6 +3072,7 @@ scores.kruskal.test <- function(scores, coldata, trait, pval = 0.05, padj = FALS
       dplyr::mutate(label = paste0(as.character(Trait), "\n(n=", n, ")"))
     label_map <- setNames(n_labels$label, as.character(n_labels$Trait))
 
+    dir.create("Results", showWarnings = FALSE)
     pdf(paste0("Results/Kruskal_", trait, "_", colnames(X)[j], ".pdf"),
         width = 8, height = 6)
     print(
@@ -3107,6 +3152,7 @@ scores.wilcox.test <- function(scores, coldata, trait, pval = 0.05, padj = FALSE
       rstatix::add_xy_position(x = "Trait") %>%
       dplyr::mutate(p.format = ifelse(p < 0.001, "< 0.001", as.character(round(p, 4))))
 
+    dir.create("Results", showWarnings = FALSE)
     pdf(paste0("Results/Wilcoxon_", trait, "_", colnames(X)[j], ".pdf"),
         width = 7, height = 6)
     print(
@@ -3184,6 +3230,7 @@ scores.anova.test = function(scores, coldata, trait, pval = 0.05, padj = FALSE){
       dplyr::mutate(label = paste0(as.character(Trait), "\n(n=", n, ")"))
     label_map <- setNames(n_labels$label, as.character(n_labels$Trait))
 
+    dir.create("Results", showWarnings = FALSE)
     pdf(paste0("Results/ANOVA_", trait, "_", colnames(X)[j], ".pdf"),
         width = 8, height = 6)
     print(
@@ -3266,6 +3313,7 @@ scores.fisher.test = function(scores, coldata, trait, pval = 0.05, padj = FALSE)
       dplyr::mutate(label = paste0(as.character(Trait), "\n(n=", n, ")"))
     label_map <- setNames(n_labels$label, as.character(n_labels$Trait))
 
+    dir.create("Results", showWarnings = FALSE)
     pdf(paste0("Results/Fisher_", trait, "_", colnames(X)[j], ".pdf"), width = 8, height = 6)
     print(
       ggplot2::ggplot(counts, ggplot2::aes(x = Trait, y = proportion, fill = score_level)) +
@@ -3940,254 +3988,6 @@ project_factors <- function(latent_factors, scores) {
   return(Z_test)
 }
 
-#' Prepare CellTFusion cross-validation folds for pipeML
-#'
-#' Fold construction function for \code{pipeML::compute_features.training.ML()} (argument
-#' \code{fold_construction_fun}) that computes \code{CellTFusion} cell group scores within each
-#' cross-validation fold, without information leakage: cell groups are learned with \code{CellTFusion()} on the
-#' training samples of each fold only, and the test samples of the fold are scored on them with
-#' \code{compute.test.set()}. The features of the models are the cell group scores; the latent factors are a
-#' downstream characterization: they are not computed in the folds, and are computed in final mode (unless
-#' \code{compute_factors = FALSE} is passed) for the characterization of the final model; new samples can be projected
-#' onto them with \code{project_factors()}. It works for classification and survival tasks.
-#'
-#' @param data Data frame provided by \code{pipeML}: samples as rows and genes as columns (the
-#'   \code{features_train} given to \code{compute_features.training.ML()}, i.e. the transposed count matrix),
-#'   plus the outcome columns (\code{target} for classification, \code{time} and \code{event} for survival).
-#' @param folds Named list with the training rows of each fold, provided by \code{pipeML}.
-#' @param bestune Provided by \code{pipeML} when building the features of the final model; \code{NULL} while
-#'   running the folds.
-#' @param deconv Deconvolution matrix of all the samples (samples x features, e.g. from
-#'   \code{multideconv::compute.deconvolution()}), with rows in the same order as \code{data}. Deconvolution is
-#'   computed independently for each sample, so computing it once for all samples does not leak information
-#'   between folds.
-#' @param raw_counts Optional count matrix (genes x samples; TPM values if \code{normalized = FALSE} is passed
-#'   to \code{CellTFusion()}) with the samples of \code{data}. Its columns are matched to the samples of
-#'   \code{deconv} by name (an error is raised if they are not the same samples); without column names, they must be
-#'   in the same order as \code{data}.
-#'   \code{pipeML} converts the column names of \code{features_train} with \code{make.names()} (e.g.
-#'   \code{"HLA-A"} becomes \code{"HLA.A"}), so gene symbols in \code{data} may no longer match TF regulons and
-#'   gene sets; passing \code{raw_counts} keeps the original gene symbols. If \code{NULL} (default),
-#'   \code{t(data)} is used.
-#' @param batch Optional vector with the cohort of each sample, in the same order as \code{data} (e.g.
-#'   \code{coldata$Cohort}). If given, \code{CellTFusion()} runs in multi-cohort mode (see \code{CellTFusion()})
-#'   and the test samples of each cohort are scored separately, z-scored on their own means and SDs. Default
-#'   \code{NULL} (single cohort).
-#' @param do_parallel Logical; whether to compute the folds in parallel. Default is FALSE (one after the other).
-#' @param workers (Optional) Number of parallel workers when \code{do_parallel = TRUE}. If \code{NULL} (default),
-#'   the number of available cores minus one is used.
-#' @param return Logical; in final mode, whether \code{CellTFusion()} saves its outputs and plots in
-#'   \code{Results/}. Outputs are never saved for the folds. Default TRUE.
-#' @param verbose Logical; whether \code{CellTFusion()} prints its progress messages. Default TRUE.
-#' @param ... Other arguments passed to \code{CellTFusion()} (e.g. \code{normalized}, \code{TF.collection},
-#'   \code{min_targets_size}, \code{min_module_size}, \code{corr_mod}, \code{corr}, \code{pval}, \code{cancer_type}).
-#'   \code{dt}, \code{tfs} and \code{pathways} are not allowed, as they must be computed within each fold.
-#'
-#' @return
-#' \itemize{
-#'   \item In fold mode (\code{bestune = NULL}): each fold is saved to \code{Results/fold_<fold name>.rds}, which
-#'     \code{pipeML} reads back, as a list with \code{train_data} (cell group scores of the training samples plus
-#'     the outcome columns), \code{test_data} (cell group scores of the test samples, plus \code{time} and
-#'     \code{event} for survival), \code{obs_test} (observed outcome of the test samples), \code{rowIndex} (rows
-#'     of the test samples) and \code{fold_name}. The list of folds is returned invisibly. If \code{CellTFusion()}
-#'     fails in a fold (e.g. no cell groups are found on its training samples, or a cell group cannot be scored in
-#'     the test samples), that fold is skipped with a
-#'     warning and is not saved; an error is raised only if all the folds fail.
-#'   \item In final mode (\code{bestune} provided): a list with (1) the cell group scores of all the samples plus
-#'     the outcome columns, (2) the \code{CellTFusion()} result on all the samples, available as
-#'     \code{Custom_output} in the \code{pipeML} result and used to compute the features of new samples with
-#'     \code{compute.test.set()}, and (3) \code{bestune}.
-#' }
-#'
-#' @details
-#' Pass the fixed arguments (\code{deconv}, and optionally \code{raw_counts}, \code{batch}
-#' and any \code{CellTFusion()} argument) through \code{fold_construction_args_fixed}. Tunable
-#' arguments (\code{fold_construction_args_tunable}) are not supported. With \code{batch}, a warning names the folds and cohorts
-#' with fewer than 10 test samples (their test samples are z-scored on their own means and SDs, which is unreliable with
-#' few samples; folds that hold out whole cohorts avoid it, whereas \code{pipeML}'s \code{LODO = TRUE} stratifies the
-#' folds by cohort, so every fold tests part of each cohort). With \code{do_parallel = TRUE}, the first fold is
-#' computed before the others start in parallel, so that the TF and pathway collections cached in
-#' \code{Results/} are downloaded only once; the package must be installed for the parallel workers.
-#'
-#' @examples
-#' \dontrun{
-#' raw_counts <- CellTFusion::raw.counts.tuto
-#' traitdata  <- CellTFusion::traitdata.tuto
-#' deconv     <- CellTFusion::deconv.tuto  # deconvolution of all the samples
-#'
-#' # Classification
-#' ml_res <- pipeML::compute_features.training.ML(
-#'   features_train = t(raw_counts),
-#'   task_type      = "classification",
-#'   target_var     = traitdata$Best.Confirmed.Overall.Response,
-#'   trait.positive = "PD",
-#'   metric         = "AUROC",
-#'   k_folds        = 5,
-#'   n_rep          = 1,
-#'   fold_construction_fun        = prepare_celltfusion_folds,
-#'   fold_construction_args_fixed = list(deconv = deconv, raw_counts = raw_counts)
-#' )
-#'
-#' # Features of new samples: scored on the cell groups learned on all the training samples
-#' final <- ml_res$Custom_output
-#' features_test <- compute.test.set(final$Processed_deconvolution, final$Cell_groups,
-#'                                   deconv_test = deconv_test)
-#'
-#' # Survival (time and event of each sample)
-#' surv_res <- pipeML::compute_features.training.ML(
-#'   features_train = t(raw_counts),
-#'   task_type      = "survival",
-#'   time_var       = traitdata$os,
-#'   event_var      = traitdata$censOS,
-#'   k_folds        = 5,
-#'   n_rep          = 1,
-#'   fold_construction_fun        = prepare_celltfusion_folds,
-#'   fold_construction_args_fixed = list(deconv = deconv, raw_counts = raw_counts)
-#' )
-#' }
-#'
-#' @export
-prepare_celltfusion_folds <- function(data, folds = NULL, bestune = NULL, deconv, raw_counts = NULL,
-                                      batch = NULL, do_parallel = FALSE, workers = NULL,
-                                      return = TRUE, verbose = TRUE, ...) {
-
-  if (any(c("dt", "tfs", "pathways") %in% names(list(...)))) {
-    stop("'dt', 'tfs' and 'pathways' cannot be given: they must be computed within each fold")
-  }
-
-  # Outcome columns given by pipeML in data: "target" (classification) or "time" + "event" (survival)
-  if ("target" %in% colnames(data)) {
-    outcome_cols <- "target"
-  } else if (all(c("time", "event") %in% colnames(data))) {
-    outcome_cols <- c("time", "event")
-  } else {
-    stop("data must contain a 'target' column (classification) or 'time' and 'event' columns (survival)")
-  }
-  survival <- !identical(outcome_cols, "target")
-  outcome <- data[, outcome_cols, drop = FALSE]
-
-  # Counts (genes x samples), deconvolution and cohort of all the samples, in the same order as data
-  counts <- if (is.null(raw_counts)) t(data[, setdiff(colnames(data), outcome_cols), drop = FALSE]) else raw_counts
-  if (is.data.frame(batch) && ncol(batch) == 1) batch <- batch[[1]]  # one-column data frame or tibble
-  if (ncol(counts) != nrow(data) || nrow(deconv) != nrow(data) || (!is.null(batch) && (is.data.frame(batch) || length(batch) != nrow(data)))) {
-    stop("raw_counts (columns), deconv (rows) and batch must have the same samples, in the same order, as data")
-  }
-  if (!is.null(batch)) batch <- as.character(batch)
-  if (is.null(rownames(deconv))) rownames(deconv) <- rownames(data)
-  if (!is.null(raw_counts) && !is.null(colnames(counts))) {
-    # Counts matched to the deconvolution samples by name (not by position)
-    idx <- match(make.names(rownames(deconv)), make.names(colnames(counts)))
-    if (anyNA(idx)) {
-      stop("raw_counts and deconv do not have the same samples: ", sum(is.na(idx)), " samples of deconv are not columns of raw_counts (e.g. ",
-           paste(utils::head(rownames(deconv)[is.na(idx)], 3), collapse = ", "), ")")
-    }
-    counts <- counts[, idx, drop = FALSE]
-  }
-  colnames(counts) <- rownames(deconv)
-
-  # CellTFusion on a subset of samples: cell groups are learned on these samples only. The latent factors are not
-  # used as features: they are skipped in the folds, and computed in final mode unless compute_factors = FALSE
-  fit_celltfusion <- function(idx, save, compute_factors) {
-    args <- list(...)
-    args$compute_factors <- compute_factors
-    do.call(CellTFusion, c(list(raw_counts = counts[, idx, drop = FALSE], deconv = deconv[idx, , drop = FALSE],
-                                batch = if (!is.null(batch)) batch[idx], return = save, verbose = verbose), args))
-  }
-
-  # Cell group scores of test samples projected onto the cell groups of a trained CellTFusion result
-  # (with batch, each cohort is projected separately, z-scored on its own means and SDs)
-  project_samples <- function(structure, idx) {
-    cohorts <- if (!is.null(batch)) batch[idx] else rep("all", length(idx))
-    projected <- lapply(split(idx, cohorts), function(i) withCallingHandlers(
-      compute.test.set(structure$Processed_deconvolution, structure$Cell_groups, deconv_test = deconv[i, , drop = FALSE]),
-      warning = function(w) if (grepl("built with batch correction", conditionMessage(w), fixed = TRUE)) invokeRestart("muffleWarning"))) # Already reported per fold and cohort
-    do.call(rbind, unname(projected))[rownames(deconv)[idx], , drop = FALSE]
-  }
-
-  # -----------------------------
-  # CASE 1: bestune provided - CellTFusion on all the training samples
-  # -----------------------------
-  if (!is.null(bestune)) {
-    structure <- fit_celltfusion(seq_len(nrow(data)), save = return, compute_factors = !isFALSE(list(...)$compute_factors))
-    train_data_final <- cbind(data.frame(structure$Cell_groups$Cell_groups), outcome)
-    return(list(train_data_final, structure, bestune))
-  }
-
-  # -----------------------------
-  # CASE 2: bestune NOT provided - compute folds
-  # -----------------------------
-  if (is.null(folds)) stop("Provide 'folds' (a list of training row indices) or 'bestune'.")
-  fold_names <- if (is.null(names(folds))) paste0("Fold", seq_along(folds)) else names(folds)
-
-  # With batch, the test samples of each cohort are z-scored on their own means and SDs: unreliable with few samples
-  if (!is.null(batch)) {
-    for (i in seq_along(folds)) {
-      n_test <- table(batch[setdiff(seq_len(nrow(data)), folds[[i]])])
-      small <- n_test[n_test < 10]
-      if (length(small) > 0) {
-        warning("Fold '", fold_names[i], "': fewer than 10 test samples in cohort(s) ", paste0(names(small), " (", small, ")", collapse = ", "),
-                ". With batch, the test samples of each cohort are z-scored on their own means and SDs, so their scores are unreliable",
-                if (any(small == 1)) " (with one sample, every score is 0)", ". Use leave-one-cohort-out folds or larger cohorts.", call. = FALSE)
-      }
-    }
-  }
-
-  run_fold <- function(i) {
-    train_idx <- folds[[i]]
-    test_idx  <- setdiff(seq_len(nrow(data)), train_idx)
-
-    # TRAIN: cell groups learned on the training samples of the fold
-    structure <- fit_celltfusion(train_idx, save = FALSE, compute_factors = FALSE)
-    train_data <- cbind(data.frame(structure$Cell_groups$Cell_groups), outcome[train_idx, , drop = FALSE])
-
-    # TEST: test samples scored on the cell groups learned on the training samples (same columns as train_data)
-    test_data <- data.frame(project_samples(structure, test_idx))
-    missing_groups <- setdiff(colnames(structure$Cell_groups$Cell_groups), colnames(test_data))
-    if (length(missing_groups) > 0) stop(length(missing_groups), " cell groups could not be scored in the test samples: ", paste(utils::head(missing_groups, 3), collapse = ", "))
-    test_data <- test_data[, colnames(structure$Cell_groups$Cell_groups), drop = FALSE]
-    if (survival) test_data <- cbind(test_data, outcome[test_idx, , drop = FALSE])  # pipeML evaluates each fold with them
-
-    list(
-      train_data = train_data,
-      test_data  = test_data,
-      obs_test   = if (survival) outcome[test_idx, , drop = FALSE] else outcome$target[test_idx],
-      rowIndex   = test_idx,
-      fold_name  = fold_names[i]
-    )
-  }
-
-  # A fold that fails (e.g. no cell groups found) returns its error message, so the other folds are not lost
-  try_fold <- function(i) tryCatch(run_fold(i), error = function(e) conditionMessage(e))
-
-  if (is.null(workers)) workers <- max(1, parallel::detectCores() - 1, na.rm = TRUE)
-  if (do_parallel && workers > 1 && length(folds) > 1) {
-    # The first fold runs first so the TF and pathway collections cached in Results/ are downloaded only once
-    processed_folds <- list(try_fold(1))
-    cl <- parallel::makeCluster(min(workers, length(folds) - 1))
-    on.exit(parallel::stopCluster(cl), add = TRUE)
-    parallel::clusterCall(cl, setwd, getwd())
-    processed_folds <- c(processed_folds, parallel::parLapply(cl, seq_along(folds)[-1], try_fold))
-  } else {
-    processed_folds <- lapply(seq_along(folds), try_fold)
-  }
-  names(processed_folds) <- fold_names
-
-  # Failed folds are skipped with a warning (pipeML then evaluates the remaining folds)
-  failed <- vapply(processed_folds, is.character, logical(1))
-  if (all(failed)) stop("CellTFusion() failed in all the folds. Error in the first fold: ", processed_folds[[1]])
-  for (i in which(failed)) warning("Fold '", fold_names[i], "' failed and is skipped: ", processed_folds[[i]], call. = FALSE)
-  processed_folds <- processed_folds[!failed]
-
-  # Save each fold (pipeML reads back every Results/fold_*.rds, so drop stale files from earlier runs first)
-  dir.create("Results", showWarnings = FALSE)
-  file.remove(list.files("Results", pattern = "^fold_.*\\.rds$", full.names = TRUE))
-  for (i in seq_along(processed_folds)) {
-    saveRDS(processed_folds[[i]], file = file.path("Results", paste0("fold_", names(processed_folds)[i], ".rds")))
-  }
-
-  invisible(processed_folds)
-}
-
 #' Save a grid of scatter plots for significant module-feature pairs
 #'
 #' For each pair of columns from \code{matA} and \code{matB} whose p-value in
@@ -4261,6 +4061,7 @@ plot_module_scatter_grid <- function(matA, matB, cor_mat, p_mat,
   }
 
   nrow_grid <- ceiling(nplots / ncol)
+  dir.create("Results", showWarnings = FALSE)
   svg(paste0("Results/", file_name, "_scatter_grid.svg"),
       width = 3.2 * ncol, height = 3.2 * nrow_grid) # each panel is 3.2 x 3.2 inches
   on.exit(dev.off(), add = TRUE) # the device is closed even if a panel fails
@@ -4481,6 +4282,7 @@ compute.metadata.association.boxplot_summary <- function(
 
     # ---- SAVE SVG PER TRAIT (size from the number of panels) ----
     n_panels <- nrow(sig_pairs)
+    dir.create("Results", showWarnings = FALSE)
     ggplot2::ggsave(
       paste0("Results/ANOVA_boxplot_summary", if(!is.null(file_name)) paste0("_", file_name), "_",
              gsub("[^A-Za-z0-9._ -]", "_", tr), ".svg"), # Characters not allowed in file names (e.g. "/") replaced by "_"
@@ -4631,6 +4433,7 @@ compute.survival.analysis = function(coldata, time_column, event_column, file_na
     p$table <- p$table + ggplot2::theme(legend.position = "none")
 
     combined <- gridExtra::arrangeGrob(p$plot, p$table, ncol = 1, heights = c(2/3, 1/3))
+    dir.create("Results", showWarnings = FALSE)
     ggplot2::ggsave(
       filename = paste0("Results/SurvPlot_", gsub("[^A-Za-z0-9._ -]", "_", group_column), file_suffix, ".svg"), # e.g. "/" replaced by "_"
       plot = combined,
@@ -4700,6 +4503,7 @@ compute.survival.analysis = function(coldata, time_column, event_column, file_na
 
       p$table <- p$table + ggplot2::theme(legend.position = "none")
       combined <- gridExtra::arrangeGrob(p$plot, p$table, ncol = 1, heights = c(2/3, 1/3))
+      dir.create("Results", showWarnings = FALSE)
       ggplot2::ggsave(
         filename = paste0("Results/SurvPlot_", gsub("[^A-Za-z0-9._ -]", "_", feature), file_suffix, ".svg"), # e.g. "/" replaced by "_"
         plot = combined,

@@ -25,7 +25,8 @@ values above 20, which log2(TPM + 1) cannot reach.}
 \itemize{
 \item \code{"CollecTRI"} uses the prebuilt collection from OmnipathR and \code{"Dorothea"} (confidence A and B) the one from the
 \code{dorothea} package. Each collection is cached in its own file,
-\verb{Results/TF_target_collection_<TF.collection>.csv}, and reused on later calls: a message gives the number of
+\verb{TF_target_collection_<TF.collection>.csv} of the user cache folder \code{tools::R_user_dir("CellTFusion", "cache")}
+(the same whatever the working directory), and reused on later calls: a message gives the number of
 TFs and interactions of the cached file and the date it was saved. A cached file that is empty or lacks the
 columns \code{source}, \code{target} and \code{mor} is not used (the collection is obtained again, with a warning). Delete the
 file to obtain the collection again.

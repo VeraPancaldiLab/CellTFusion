@@ -4,3 +4,4 @@ docs
 !docs/.nojekyll
 CLAUDE.md
 TODO.md
+pypath_log/

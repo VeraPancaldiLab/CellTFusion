@@ -62,7 +62,7 @@ pathways per module are retained by filtering out overlaps between modules.
 }
 \details{
 The targets of the hub TFs are taken from the TF-target network (for CollecTRI and Dorothea, cached in
-\verb{Results/TF_target_collection_<TF.collection>.csv}), and \code{ReactomePA::enrichPathway()} is used for ORA
+\verb{TF_target_collection_<TF.collection>.csv} of the user cache folder \code{tools::R_user_dir("CellTFusion", "cache")}), and \code{ReactomePA::enrichPathway()} is used for ORA
 with the Reactome database. The ORA input is the 20\% most variable targets of the module's hub TFs; a module with
 fewer than 5 such genes is skipped with a message. The background is all the genes of \code{counts_norm}. Any set of TFs has
 targets enriched in the pathways those TFs regulate, so the results describe what the hub TFs of each module

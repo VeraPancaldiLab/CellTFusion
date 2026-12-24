@@ -65,7 +65,7 @@ head(res$Latent_spaces$Z)  # latent factor scores (samples x factors)
 | Cell niches | `compute_cells_niches()` | [Cell groups and latent factors](a2_cell_groups.html) |
 | Clinical associations | `scores.stat.analysis()` | [Statistical analysis](a4_statistical_analysis.html) |
 | Survival analysis | `compute.survival.analysis()` | [Statistical analysis](a4_statistical_analysis.html) |
-| Cross-validation with `pipeML` | `prepare_celltfusion_folds()` | [Machine learning workflows](a5_machine_learning.html) |
+| Cross-validation with `pipeML` | `pipeML::train_models(custom_features = pipeML::prepare_celltfusion_folds())` | [Machine learning workflows](a5_machine_learning.html) |
 | Projection of new cohorts | `compute.test.set()` (cell groups), `project_factors()` (latent factors) | [Machine learning workflows](a5_machine_learning.html) |
 | Multi-cohort analysis | `CellTFusion(batch = ...)` | [Multi-cohort analysis](a6_batch_analysis.html) |
 

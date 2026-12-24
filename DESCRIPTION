@@ -12,7 +12,7 @@ Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 RoxygenNote: 7.3.3
 Depends:
-    R (>= 4.3.3)
+    R (>= 4.3.0)
 Imports: 
     ADImpute,
     AnnotationDbi,
@@ -29,22 +29,24 @@ Imports:
     matrixStats,
     org.Hs.eg.db,
     multideconv (>= 0.2.0),
+    pipeML (>= 0.0.3),
     rstatix,
     stats,
     tibble,
     MASS,
     scales,
     tidyr,
+    tools,
     utils,
     WGCNA,
     pheatmap,
     RColorBrewer,
     colorspace,
     ppcor,
-    withr,
-    parallel
+    withr
 Remotes:
     VeraPancaldiLab/multideconv,
+    VeraPancaldiLab/pipeML,
     saezlab/OmnipathR@devel
 Suggests:
     knitr,

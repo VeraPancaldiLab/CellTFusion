@@ -32,6 +32,7 @@ CellTFusion(
   corr = 0.7,
   corr_type = "spearman",
   cells_extra = NULL,
+  skip_subgroupping = FALSE,
   pval = 0.05,
   padj = FALSE,
   min_cluster_size = 3,
@@ -147,7 +148,13 @@ modules and deconvolution features).}
 
 \item{cells_extra}{(Optional) A character vector with the cell names to consider that are not included in the nomenclature of multideconv (see R package).
 This includes the group names created with \code{multideconv::aggregate_cell_groups()} on \code{deconv} (e.g. \code{"Lymphocytes"}):
-if they are not listed here they are discarded.}
+if they are not listed here they are discarded. Not used with \code{skip_subgroupping = TRUE}.}
+
+\item{skip_subgroupping}{Logical; if TRUE, the deconvolution subgrouping (\code{multideconv::compute.deconvolution.analysis()}) is
+skipped and the columns of \code{deconv} are used as they are as the features of the cell groups (they must be numeric, with
+unique names). Useful when \code{deconv} already has the cell types to use (e.g. a single method, or a custom
+nomenclature that multideconv would rename or duplicate), so that \code{corr} and \code{cells_extra} are not used.
+Default is FALSE. Ignored if \code{dt} is supplied.}
 
 \item{pval}{Numeric; p-value threshold used when building cell groups (selection of the deconvolution
 features significantly correlated with each TF module). Default is 0.05.}
@@ -162,7 +169,7 @@ dynamic tree cut), passed to \code{construct_cell_groups()}. Default is 3.}
 \item{compute_factors}{Logical. If TRUE (default), the NMF latent factors (\code{compute.latent_factors()}) and the
 cell niches (\code{compute_cells_niches()}) are computed from the cell group scores. If FALSE, they are skipped
 (\code{Latent_spaces} and \code{Cells_niches} are \code{NULL}), e.g. in the cross-validation folds of
-\code{prepare_celltfusion_folds()}, where only the cell group scores are used.}
+\code{pipeML::prepare_celltfusion_folds()}, where only the cell group scores are used.}
 
 \item{top_n}{Integer. Number of top-contributing cell groups per NMF factor in the cell niches (see
 \code{compute_cells_niches()}). Default is 5.}

@@ -23,8 +23,9 @@ rows and samples as columns. A warning is given if it has values above 20, which
 sets). If provided, GSVA scores will be computed for these sets. Default is \code{NULL}.}
 
 \item{paths}{A data frame describing the pathway-gene interactions (columns \code{source}, \code{target}, \code{weight}) for use with PROGENy.
-If \code{NULL}, the human PROGENy resource (top 500 genes) is used and cached in \code{Results/Pathways_collection_PROGENy.csv}
-(also when \code{return = FALSE}, so that it is downloaded only once). A message gives the number of pathways and
+If \code{NULL}, the human PROGENy resource (top 500 genes) is used and cached in \code{Pathways_collection_PROGENy.csv}
+of the user cache folder \code{tools::R_user_dir("CellTFusion", "cache")} (also when \code{return = FALSE}, and
+whatever the working directory, so that it is downloaded only once). A message gives the number of pathways and
 interactions of the cached file and the date it was saved; a cached file that is empty or lacks the needed columns
 is not used (the collection is downloaded again, with a warning). Delete the file to download the collection again.}
 
