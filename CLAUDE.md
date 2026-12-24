@@ -47,7 +47,7 @@ The package implements a multi-step pipeline (see `vignettes/CellTFusion.Rmd` fo
 6. **Cell group construction** — `construct_cell_groups()`: TF module–deconvolution correlation, dendrogram cutting and CCA composite scores
 7. **Latent factor extraction** — `compute.latent_factors()`: NMF-based latent factors; `compute_cells_niches()` for cell niche derivation
 8. **Statistical analysis** — clinical trait association (`scores.stat.analysis()` and the `scores.*` family), survival analysis (`compute.survival.analysis()`)
-9. **Test-set / batch projection** — apply a trained model to new data (`compute.test.set()` for cell group scores; `project_factors()` to project those scores onto trained NMF factors), run leakage-aware cross-validation with `pipeML` (`prepare_celltfusion_folds()`), or run multi-cohort analysis via `batch` (cohort of each sample) in `CellTFusion()`
+9. **Test-set / batch projection** — apply a trained model to new data (`compute.test.set()` for cell group scores; `project_factors()` to project those scores onto trained NMF factors), run leakage-aware cross-validation with `pipeML` (`pipeML::train_models(custom_features = pipeML::prepare_celltfusion_folds(raw_counts = ...))`; CellTFusion's own `prepare_celltfusion_folds()` was removed on 2026-12-23), or run multi-cohort analysis via `batch` (cohort of each sample) in `CellTFusion()`
 
 ### Key Source Files
 
@@ -67,7 +67,6 @@ The package implements a multi-step pipeline (see `vignettes/CellTFusion.Rmd` fo
 | `construct_cell_groups()` | Cell group construction and composite scores |
 | `compute.latent_factors()` | NMF-based latent factor extraction from cell group scores |
 | `compute.test.set()` / `project_factors()` | Score new samples on trained cell groups / project cell group scores onto trained NMF factors |
-| `prepare_celltfusion_folds()` | `pipeML` fold construction function (`fold_construction_fun`): runs `CellTFusion()` within each CV fold (cell groups only, `compute_factors = FALSE`) and scores the test samples with `compute.test.set()`; the ML features are the cell group scores (classification and survival) |
 | `identify_hub_TFs()` | Identify driver TFs from modules |
 | `compute.metadata.association()` | Clinical trait association + visualization |
 | `compute.survival.analysis()` | Kaplan-Meier / log-rank survival analysis (requires `survival`, `survminer`, `gridExtra`) |
@@ -82,7 +81,7 @@ Pre-built `.rda` objects for examples and testing: `raw.counts.tuto`, `counts.no
 
 ## Dependencies
 
-Heavy dependencies are in `Imports` (always loaded): `multideconv`, `decoupleR`, `WGCNA`, `GSVA`, `ggplot2`, and several tidyverse packages (`dplyr`, `tidyr`, `tibble`). `multideconv` functions are imported via `@importFrom` in `R/CellTFusion.R`.
+Heavy dependencies are in `Imports` (always installed): `multideconv` (>= 0.2.0), `pipeML` (>= 0.0.3; not called by the package code, it is there so that it is installed with CellTFusion for the ML vignette), `decoupleR`, `WGCNA`, `GSVA`, `ggplot2`, and several tidyverse packages (`dplyr`, `tidyr`, `tibble`). `multideconv` functions are imported via `@importFrom` in `R/CellTFusion.R`.
 
 `OmnipathR` (needed by `decoupleR` to fetch CollecTRI and PROGENy), `dorothea` (Dorothea TF collection), `RcppML` (NMF), `ReactomePA`/`enrichplot` (`compute.modules.enrichment()`), `survival`/`survminer`/`gridExtra` (survival analysis), `caret` (machine-learning vignette) and `shiny` (the app in `inst/shiny`) are in `Suggests` (optional, loaded only when the relevant code path is used).
 
