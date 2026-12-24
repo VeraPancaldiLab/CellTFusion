@@ -33,7 +33,8 @@ jobs:
 
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
-          extra-packages: any::pkgdown, local::.
+          # BH pinned: BiocParallel 1.46.0 does not build with BH 1.93.0-1
+          extra-packages: any::pkgdown, local::., BH@1.87.0-1
           needs: website
 
       - name: Build site
