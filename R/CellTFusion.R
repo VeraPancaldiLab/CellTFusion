@@ -3584,9 +3584,14 @@ compute.latent_factors <- function(scores, rank = NULL, ranks = 2:15, n_boot = 1
       rank <- max(rank_selection$rank[rank_selection$stable_distinct])
       message("Selected rank: ", rank, " (largest rank with all factors robust and none redundant)")
     } else {
-      rank <- rank_selection$rank[which.max(rank_selection$robust_factors)]
-      message("No rank has all its factors robust and none redundant: rank ", rank, " has the most robust factors and is used. ",
-              "Check rank_selection and whether its main factors persist at the neighbouring ranks")
+      # Highest proportion of robust factors, not the highest count: the count grows with the rank on its own, so it would pick the most over-parameterized solution. Ties go to the smallest rank
+      rank <- rank_selection$rank[which.max(rank_selection$robust_factors / rank_selection$rank)]
+      if (max(rank_selection$robust_factors) == 0) {
+        warning("No rank has any robust factor: rank ", rank, " is used, but none of its factors are reproducible", call. = FALSE)
+      } else {
+        warning("No rank has all its factors robust and none redundant: rank ", rank, " is used, with ",
+                rank_selection$robust_factors[rank_selection$rank == rank], " of its ", rank, " factors robust (see stability)", call. = FALSE)
+      }
     }
     stability <- stab[[match(rank, ranks)]]
   } else {
