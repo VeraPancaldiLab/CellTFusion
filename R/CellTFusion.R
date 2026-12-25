@@ -1694,14 +1694,19 @@ compute.WTCNA <- function(tfs, batch = NULL, network_type = "signed", clustering
     nCohorts <- length(tfs)
     if(verbose) cat("Running consensus WGCNA across", nCohorts, "cohorts...\n")
 
+    # Spearman = Pearson on the ranks, to the last digit. WGCNA::cor only has its fast implementation for Pearson and
+    # falls back to a path about a hundred times slower for Spearman, so the ranks are taken once here instead
+    tfs_cor = if(cor_method == "spearman") lapply(tfs, function(x) apply(x, 2, rank, na.last = "keep")) else tfs
+    cor_wgcna = if(cor_method == "spearman") "pearson" else cor_method
+
     # Step 2: pick soft-threshold per cohort if not provided
     powers = c(1:10, 12:20)
     if(is.null(soft_power)){
       soft_power <- numeric(nCohorts)
       for(i in 1:nCohorts){
         if(verbose) cat("Picking soft threshold for cohort", i, "...\n")
-        utils::capture.output(sft <- WGCNA::pickSoftThreshold(tfs[[i]], powerVector = powers, verbose = 0, networkType = network_type,
-                                                              corOptions = list(use = "p", method = cor_method))) # it prints its table otherwise
+        utils::capture.output(sft <- WGCNA::pickSoftThreshold(tfs_cor[[i]], powerVector = powers, verbose = 0, networkType = network_type,
+                                                              corOptions = list(use = "p", method = cor_wgcna))) # it prints its table otherwise
         target = 0.9
         fit = -sign(sft$fitIndices[,3]) * sft$fitIndices[,2] # signed scale-free fit R^2
         reached = which(fit >= target)
@@ -1718,7 +1723,7 @@ compute.WTCNA <- function(tfs, batch = NULL, network_type = "signed", clustering
     # Step 3: TOM of each cohort (with its own power), calibrated to the scale of the first cohort as in
     # WGCNA::blockwiseConsensusModules() ("single quantile": the 0.95 quantile of each TOM is matched to that of the first cohort)
     TOMs <- lapply(seq_len(nCohorts), function(i){
-      adjacency = WGCNA::adjacency(tfs[[i]], power = soft_power[i], type = network_type, corFnc = "cor", corOptions = list(use = "p", method = cor_method))
+      adjacency = WGCNA::adjacency(tfs_cor[[i]], power = soft_power[i], type = network_type, corFnc = "cor", corOptions = list(use = "p", method = cor_wgcna))
       WGCNA::TOMsimilarity(adjacency, TOMType = network_type, verbose = 0)
     })
     q_ref <- stats::quantile(TOMs[[1]][upper.tri(TOMs[[1]])], probs = 0.95, type = 8)
@@ -1784,8 +1789,10 @@ compute.WTCNA <- function(tfs, batch = NULL, network_type = "signed", clustering
 
     #####Choose parameter for scale-free network topology
     powers = c(c(1:10), seq(from = 12, to=20, by=1))
-    utils::capture.output(sft <- WGCNA::pickSoftThreshold(tfs, powerVector = powers, verbose = 0, networkType = network_type,
-                                                          corOptions = list(use = "p", method = corr_type))) # it prints its table otherwise
+    tfs_cor = if(corr_type == "spearman") apply(tfs, 2, rank, na.last = "keep") else tfs # see the comment on the ranks above
+    cor_wgcna = if(corr_type == "spearman") "pearson" else corr_type
+    utils::capture.output(sft <- WGCNA::pickSoftThreshold(tfs_cor, powerVector = powers, verbose = 0, networkType = network_type,
+                                                          corOptions = list(use = "p", method = cor_wgcna))) # it prints its table otherwise
 
     if(return){
       dir.create("Results", showWarnings = FALSE)
@@ -1820,7 +1827,7 @@ compute.WTCNA <- function(tfs, batch = NULL, network_type = "signed", clustering
       cat("Calculating nodes adjacency and topological overlapping nodes.................................................\n\n")
     }
 
-    adjacency = WGCNA::adjacency(tfs, power =soft_power, type=network_type, corFnc = "cor", corOptions = list(use = "p", method = corr_type))
+    adjacency = WGCNA::adjacency(tfs_cor, power =soft_power, type=network_type, corFnc = "cor", corOptions = list(use = "p", method = cor_wgcna))
     TOM = WGCNA::TOMsimilarity(adjacency, TOMType = network_type, verbose = 0)
     dissTOM = 1-TOM
 
